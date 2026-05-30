@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel de Leads · WhatsApp</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root{
+    --g:#25D366;--gd:#128C7E;--bg:#f0f2f5;--card:#fff;
+    --tx:#111;--mut:#667781;--warn:#b54708;--warnbg:#fff4e5;
+    --border:#e2e8f0;
+  }
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;background:var(--bg);color:var(--tx);}
+
+  /* ── Header ── */
+  header{background:var(--gd);color:#fff;padding:18px 22px;display:flex;align-items:center;gap:14px;}
+  header svg{flex-shrink:0;opacity:.9}
+  header h1{margin:0;font-size:19px;line-height:1.2}
+  header p{margin:4px 0 0;font-size:13px;opacity:.85}
+
+  .wrap{max-width:900px;margin:0 auto;padding:18px 16px;}
+
+  .panel{background:var(--card);border-radius:12px;padding:16px 18px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .panel-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 12px}
+
+  /* ── Dropzone ── */
+  .dropzone{
+    border:2.5px dashed #cbd5e1;border-radius:14px;
+    padding:48px 20px;text-align:center;cursor:pointer;
+    transition:all .2s;background:#fff;
+  }
+  .dropzone:hover,.dropzone.drag{border-color:var(--g);background:#f0fdf4}
+  .dropzone-icon{font-size:42px;margin-bottom:10px;line-height:1}
+  .dropzone h2{margin:0 0 6px;font-size:17px}
+  .dropzone p{margin:0;color:var(--mut);font-size:13.5px}
+  .dropzone .browse{color:var(--gd);text-decoration:underline;font-weight:600}
+  .dropzone-cols{font-size:12px;color:var(--mut);margin-top:18px;padding-top:18px;border-top:1px solid #e2e8f0}
+  .dropzone-cols code{background:#f1f5f9;padding:1px 6px;border-radius:4px;font-size:11.5px;margin:0 2px;display:inline-block}
+
+  .loaded-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px}
+  .loaded-bar .check{color:var(--g);font-size:18px}
+  .loaded-bar .info{flex:1;min-width:200px;font-size:13px;color:#065f46}
+  .loaded-bar .info strong{color:#064e3b}
+  .loaded-bar .replace{font-size:13px;color:var(--gd);text-decoration:underline;cursor:pointer;border:none;background:none;padding:0;font-family:inherit}
+
+  /* ── Template ── */
+  label.l{font-weight:600;font-size:13px;display:block;margin-bottom:6px}
+  textarea{width:100%;min-height:80px;border:1px solid #d6dadf;border-radius:8px;padding:10px;font-size:14px;font-family:inherit;resize:vertical;outline:none;transition:border .15s}
+  textarea:focus{border-color:var(--g)}
+  .hint{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.5}
+  .bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px}
+  .prog{font-size:14px;font-weight:600;color:var(--gd)}
+  .reset{background:none;border:none;color:#c00;font-size:12px;cursor:pointer;text-decoration:underline;padding:0;font-family:inherit}
+
+  /* ── Filters ── */
+  .filter-row{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .filter-row:last-of-type{margin-bottom:0}
+  .filter-label{font-size:12px;font-weight:700;color:var(--mut);min-width:90px;padding-top:5px;text-transform:uppercase;letter-spacing:.05em}
+  .pills{display:flex;gap:7px;flex-wrap:wrap}
+  .pill{
+    display:inline-flex;align-items:center;gap:5px;
+    font-size:13px;font-weight:500;
+    padding:5px 13px;border-radius:20px;cursor:pointer;
+    border:1.5px solid var(--border);background:#fff;color:#555;
+    transition:all .15s;user-select:none;
+  }
+  .pill:hover{border-color:#aaa;color:#111}
+  .pill.active{border-color:var(--g);background:var(--g);color:#fff}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.6;flex-shrink:0}
+
+  .filter-count{font-size:12.5px;color:var(--mut);margin-top:8px}
+  .filter-count strong{color:var(--tx)}
+
+  /* ── Lead cards ── */
+  .lead{
+    display:flex;align-items:flex-start;gap:12px;
+    background:var(--card);border-radius:12px;padding:14px 16px;
+    margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.07);
+    transition:opacity .2s,transform .15s;
+  }
+  .lead.done{opacity:.45}
+  .num{font-size:11.5px;color:var(--mut);min-width:26px;font-weight:700;padding-top:3px}
+  .info{flex:1;min-width:0}
+  .name{font-weight:600;font-size:15px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+  .meta{font-size:12.5px;color:var(--mut);margin-top:3px;line-height:1.5;word-break:break-word}
+  .meta a{color:var(--mut);text-decoration:none}
+  .meta a:hover{color:var(--tx)}
+
+  /* Badges */
+  .badge{display:inline-flex;align-items:center;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600}
+
+  .warn-msg{background:var(--warnbg);color:var(--warn);font-size:11.5px;padding:3px 8px;border-radius:6px;margin-top:5px;display:inline-flex;align-items:center;gap:4px}
+
+  .actions{display:flex;flex-direction:column;gap:7px;align-items:flex-end;flex-shrink:0}
+  .btn-wa{
+    background:var(--g);color:#fff;border:none;border-radius:8px;
+    padding:9px 14px;font-size:14px;font-weight:600;
+    text-decoration:none;cursor:pointer;white-space:nowrap;
+    display:inline-block;transition:background .15s;
+  }
+  .btn-wa:hover{background:var(--gd)}
+  .btn-wa.disabled{background:#ccc;pointer-events:none}
+  .done-chk{font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--mut)}
+  .done-chk input{accent-color:var(--g);cursor:pointer}
+
+  /* Empty state */
+  .empty{text-align:center;padding:40px 20px;color:var(--mut)}
+  .empty svg{opacity:.3;margin-bottom:10px}
+  .empty p{margin:0;font-size:15px}
+
+  .chk-filter{font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer}
+  .chk-filter input{accent-color:var(--g);cursor:pointer}
+
+  .hidden{display:none !important}
+
+  .error-msg{background:#fee2e2;color:#991b1b;border:1px solid #fecaca;border-radius:8px;padding:10px 14px;font-size:13px;margin-top:10px}
+
+  /* Mobile */
+  @media (max-width:600px){
+    .lead{flex-wrap:wrap}
+    .actions{width:100%;flex-direction:row;justify-content:space-between;align-items:center;margin-top:6px}
+    .filter-label{min-width:0;width:100%;padding-top:0}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+    <circle cx="18" cy="18" r="18" fill="rgba(255,255,255,.15)"/>
+    <path d="M18 7C12 7 7 12 7 18c0 1.9.5 3.7 1.4 5.3L7 29l5.9-1.4c1.5.8 3.2 1.4 5.1 1.4 6 0 11-5 11-11S24 7 18 7z" fill="white"/>
+    <path d="M23.5 20.8c-.3-.15-1.7-.84-1.96-.93-.26-.1-.45-.15-.64.15-.19.3-.73.93-.9 1.12-.16.2-.33.22-.61.07-.29-.15-1.2-.44-2.29-1.41-.85-.75-1.42-1.68-1.58-1.96-.17-.29-.02-.44.12-.59.13-.13.29-.34.43-.51.15-.17.2-.29.29-.49.1-.2.05-.37-.02-.52-.07-.15-.64-1.54-.88-2.1-.23-.56-.46-.48-.63-.49h-.54c-.2 0-.51.07-.77.37-.27.3-1 1-.1 2.38.9 1.38 2.86 4.46 6.47 6.09 4.08 1.85 4.08 1.23 4.82 1.15.74-.07 2.37-.97 2.71-1.9.34-.93.34-1.73.24-1.9-.1-.17-.37-.27-.66-.42z" fill="#128C7E"/>
+  </svg>
+  <div>
+    <h1>Panel de Leads · WhatsApp</h1>
+    <p id="header-sub">Carga un CSV para empezar</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- CSV Loader -->
+  <div class="panel" id="loader-panel">
+    <p class="panel-title">📂 Datos</p>
+
+    <!-- Empty state: big dropzone -->
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="file-input" accept=".csv,text/csv" style="display:none">
+      <div class="dropzone-icon">📄</div>
+      <h2>Arrastra tu CSV aquí</h2>
+      <p>o <span class="browse">selecciona un archivo</span></p>
+      <div class="dropzone-cols">
+        Columnas esperadas: <code>Nombre</code> <code>Etapa</code> <code>Propietario</code> <code>Teléfono</code> <code>Número de WhatsApp</code> <code>Correo electrónico</code> <code>Fecha de creación</code>
+      </div>
+    </div>
+
+    <!-- Loaded state: compact bar -->
+    <div class="loaded-bar hidden" id="loaded-bar">
+      <span class="check">✓</span>
+      <div class="info" id="loaded-info"></div>
+      <button class="replace" id="replace-csv">Cargar nuevo CSV</button>
+    </div>
+
+    <div id="error" class="error-msg hidden"></div>
+  </div>
+
+  <!-- Template (hidden until data loaded) -->
+  <div class="panel hidden" id="tpl-panel">
+    <p class="panel-title">✏️ Mensaje de WhatsApp</p>
+    <label class="l" for="tpl">Plantilla · usa <code>{nombre}</code> para el primer nombre</label>
+    <textarea id="tpl"></textarea>
+    <div class="hint">Se guarda automáticamente. Al hacer clic en <strong>Abrir WhatsApp</strong> se abre el chat con el mensaje ya escrito; tú revisas y presionas enviar.</div>
+    <div class="bar">
+      <span class="prog" id="prog"></span>
+      <label class="chk-filter"><input type="checkbox" id="hideDone"> Ocultar contactados</label>
+      <button class="reset" id="reset">Reiniciar marcas</button>
+    </div>
+  </div>
+
+  <!-- Filtros (hidden until data loaded) -->
+  <div class="panel hidden" id="filter-panel">
+    <p class="panel-title">🔍 Filtros</p>
+
+    <div class="filter-row">
+      <span class="filter-label">Etapa</span>
+      <div class="pills" id="pills-etapa"></div>
+    </div>
+
+    <div class="filter-row">
+      <span class="filter-label">Propietario</span>
+      <div class="pills" id="pills-prop"></div>
+    </div>
+
+    <div class="filter-count" id="filter-count"></div>
+  </div>
+
+  <!-- Lista -->
+  <div id="list"></div>
+
+</div>
+
+<script>
+/* ============================================================
+   STORAGE KEYS
+   ============================================================ */
+const KEY_LEADS = "pz3_leads";
+const KEY_META  = "pz3_meta";  // { filename, loaded_at }
+const KEY_TPL   = "pz3_tpl";
+const KEY_DONE  = "pz3_done";
+const KEY_FILT  = "pz3_filt";  // { etapa: [...], prop: [...] }
+
+const DEFAULT_TPL = "Hola {nombre} 👋 te escribo de PawZone. Vi que dejaste tus datos en nuestro formulario y quería contactarte para contarte los siguientes pasos. ¿Tienes un momento?";
+
+/* Paleta de colores ciclable para badges */
+const BADGE_COLORS = [
+  {bg:"#dbeafe",fg:"#1d4ed8"},  // azul
+  {bg:"#dcfce7",fg:"#137333"},  // verde
+  {bg:"#fef3c7",fg:"#92400e"},  // ámbar
+  {bg:"#f3e8ff",fg:"#6b21a8"},  // violeta
+  {bg:"#e0f2fe",fg:"#0369a1"},  // cyan
+  {bg:"#ccfbf1",fg:"#0f766e"},  // teal
+  {bg:"#fce7f3",fg:"#9f1239"},  // rosa
+  {bg:"#fee2e2",fg:"#991b1b"},  // rojo
+];
+const PILL_COLORS = [
+  "#1d4ed8","#137333","#92400e","#6b21a8","#0369a1","#0f766e","#9f1239","#991b1b"
+];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let LEADS = [];
+let META = {};
+let activeEtapa = new Set();
+let activeProp  = new Set();
+let etapaValues = [];  // unique values, in order seen
+let propValues = [];
+let etapaColor = {};   // value -> color index
+let propColor = {};
+let done = {};
+
+/* ============================================================
+   LOAD FROM STORAGE
+   ============================================================ */
+function safeGet(key, fallback){
+  try{ const v=localStorage.getItem(key); return v?JSON.parse(v):fallback; }
+  catch(e){ return fallback; }
+}
+function safeSet(key, val){
+  try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){}
+}
+
+done = safeGet(KEY_DONE, {});
+const storedLeads = safeGet(KEY_LEADS, null);
+const storedMeta  = safeGet(KEY_META, null);
+const storedFilt  = safeGet(KEY_FILT, null);
+
+/* ============================================================
+   CSV PARSING & NORMALIZATION
+   ============================================================ */
+function cleanPhone(tel){
+  if(!tel) return [null, null];
+  const orig = String(tel).trim();
+  let digits = orig.replace(/[\s\-\(\)]/g, "").replace(/^\+/, "");
+  let warn = null;
+  if(digits.startsWith("560") && digits.length === 12){
+    digits = "56" + digits.slice(3);
+    warn = "se quitó un 0 extra; verifica";
+  }
+  if(!digits.startsWith("56") || digits.length !== 11){
+    warn = `número inusual: ${orig}`;
+  }
+  return [digits, warn];
+}
+
+function processCsv(rows){
+  if(!rows.length) return [];
+
+  // Detectar columnas (case-insensitive, ignora tildes)
+  const norm = s => (s||"").toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+  const first = rows[0];
+  const cols = Object.keys(first);
+  const findCol = (candidates) => {
+    for(const c of cols){
+      const n = norm(c);
+      if(candidates.some(cand => n === norm(cand))) return c;
+    }
+    return null;
+  };
+
+  const colNombre = findCol(["Nombre"]);
+  const colEtapa  = findCol(["Etapa","Stage"]);
+  const colProp   = findCol(["Propietario","Owner"]);
+  const colTel    = findCol(["Teléfono","Telefono","Phone"]);
+  const colWA     = findCol(["Número de WhatsApp","Numero de WhatsApp","WhatsApp"]);
+  const colMail   = findCol(["Correo electrónico","Correo electronico","Email","Mail"]);
+  const colFecha  = findCol(["Fecha de creación","Fecha de creacion","Created","Fecha"]);
+
+  if(!colNombre){
+    throw new Error("No se encontró la columna 'Nombre' en el CSV. Verifica el formato del archivo.");
+  }
+
+  return rows.map((row, i) => {
+    const nombre = (row[colNombre]||"").toString().trim() || "Sin nombre";
+    const first = nombre.split(/\s+/)[0];
+    const telOrig = colWA && row[colWA] ? row[colWA] : (colTel ? row[colTel] : "");
+    const [wa, warn] = cleanPhone(telOrig);
+    return {
+      n: i+1,
+      nombre,
+      first,
+      tel_orig: (telOrig||"").toString().trim(),
+      wa: wa || "",
+      warn,
+      etapa: colEtapa ? ((row[colEtapa]||"Sin etapa").toString().trim() || "Sin etapa") : "Sin etapa",
+      propietario: colProp ? ((row[colProp]||"Sin asignar").toString().trim() || "Sin asignar") : "Sin asignar",
+      fecha: colFecha ? ((row[colFecha]||"").toString().trim()) : "",
+      correo: colMail ? ((row[colMail]||"").toString().trim()) : "",
+    };
+  });
+}
+
+/* ============================================================
+   FILE HANDLING
+   ============================================================ */
+function handleFile(file){
+  hideError();
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: (results) => {
+      try{
+        const leads = processCsv(results.data);
+        if(!leads.length){
+          showError("El CSV no contiene filas con datos.");
+          return;
+        }
+        LEADS = leads;
+        META = { filename: file.name, loaded_at: new Date().toISOString(), count: leads.length };
+        safeSet(KEY_LEADS, LEADS);
+        safeSet(KEY_META, META);
+
+        // Pre-marcar leads en etapa "Contactado" como contactados
+        LEADS.forEach(l => { if(!(l.wa in done) && l.etapa === "Contactado") done[l.wa] = true; });
+        safeSet(KEY_DONE, done);
+
+        computeFilterValues();
+        setupDefaultFilters();
+        renderEverything();
+      }catch(err){
+        showError(err.message);
+      }
+    },
+    error: (err) => {
+      showError("Error parseando el CSV: " + err.message);
+    }
+  });
+}
+
+function showError(msg){
+  const el = document.getElementById("error");
+  el.textContent = "⚠ " + msg;
+  el.classList.remove("hidden");
+}
+function hideError(){ document.getElementById("error").classList.add("hidden"); }
+
+/* ============================================================
+   FILTER VALUES
+   ============================================================ */
+function computeFilterValues(){
+  const etSet = new Map(); // preservar orden
+  const prSet = new Map();
+  LEADS.forEach(l => {
+    if(!etSet.has(l.etapa)) etSet.set(l.etapa, true);
+    if(!prSet.has(l.propietario)) prSet.set(l.propietario, true);
+  });
+  etapaValues = [...etSet.keys()];
+  propValues  = [...prSet.keys()];
+
+  // Asignar color a cada valor
+  etapaValues.forEach((v,i) => etapaColor[v] = i % BADGE_COLORS.length);
+  propValues.forEach((v,i)  => propColor[v]  = (i+3) % BADGE_COLORS.length);  // offset para variar
+}
+
+function setupDefaultFilters(){
+  // Si hay filtros guardados que coinciden con valores actuales, usarlos
+  if(storedFilt){
+    const e = (storedFilt.etapa||[]).filter(v => etapaValues.includes(v));
+    const p = (storedFilt.prop ||[]).filter(v => propValues.includes(v));
+    if(e.length) activeEtapa = new Set(e);
+    if(p.length) activeProp  = new Set(p);
+  }
+  // Default: Registrado + Unassigned si existen, si no, todos
+  if(activeEtapa.size === 0){
+    activeEtapa = new Set(etapaValues.includes("Registrado") ? ["Registrado"] : etapaValues);
+  }
+  if(activeProp.size === 0){
+    activeProp = new Set(propValues.includes("Unassigned") ? ["Unassigned"] : propValues);
+  }
+  saveFilters();
+}
+
+function saveFilters(){
+  safeSet(KEY_FILT, { etapa:[...activeEtapa], prop:[...activeProp] });
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function msgFor(l){ return tplEl.value.replaceAll("{nombre}", l.first || l.nombre); }
+function waLink(l){ return "https://wa.me/" + l.wa + "?text=" + encodeURIComponent(msgFor(l)); }
+
+function makeBadge(value, colorIdx){
+  const c = BADGE_COLORS[colorIdx];
+  return `<span class="badge" style="background:${c.bg};color:${c.fg}">${escapeHtml(value)}</span>`;
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function renderLoaderBar(){
+  if(!LEADS.length){
+    document.getElementById("dropzone").classList.remove("hidden");
+    document.getElementById("loaded-bar").classList.add("hidden");
+    document.getElementById("tpl-panel").classList.add("hidden");
+    document.getElementById("filter-panel").classList.add("hidden");
+    document.getElementById("list").innerHTML = "";
+    document.getElementById("header-sub").textContent = "Carga un CSV para empezar";
+    return;
+  }
+  document.getElementById("dropzone").classList.add("hidden");
+  document.getElementById("loaded-bar").classList.remove("hidden");
+  document.getElementById("tpl-panel").classList.remove("hidden");
+  document.getElementById("filter-panel").classList.remove("hidden");
+
+  const when = META.loaded_at ? timeAgo(new Date(META.loaded_at)) : "";
+  document.getElementById("loaded-info").innerHTML =
+    `<strong>${escapeHtml(META.filename||"archivo.csv")}</strong> · ${META.count||LEADS.length} leads${when?` · cargado ${when}`:""}`;
+}
+
+function timeAgo(date){
+  const s = Math.floor((Date.now() - date.getTime())/1000);
+  if(s < 60) return "ahora";
+  const m = Math.floor(s/60);
+  if(m < 60) return `hace ${m} min`;
+  const h = Math.floor(m/60);
+  if(h < 24) return `hace ${h} h`;
+  const d = Math.floor(h/24);
+  return `hace ${d} ${d===1?"día":"días"}`;
+}
+
+function renderFilterPills(){
+  const eContainer = document.getElementById("pills-etapa");
+  const pContainer = document.getElementById("pills-prop");
+
+  eContainer.innerHTML = etapaValues.map(v => {
+    const active = activeEtapa.has(v);
+    const color = PILL_COLORS[etapaColor[v]];
+    const style = active ? `style="background:${color};border-color:${color};color:#fff"` : "";
+    return `<span class="pill ${active?'active':''}" data-group="etapa" data-val="${escapeHtml(v)}" ${style}><span class="dot"></span>${escapeHtml(v)}</span>`;
+  }).join("");
+
+  pContainer.innerHTML = propValues.map(v => {
+    const active = activeProp.has(v);
+    const color = PILL_COLORS[propColor[v]];
+    const style = active ? `style="background:${color};border-color:${color};color:#fff"` : "";
+    return `<span class="pill ${active?'active':''}" data-group="prop" data-val="${escapeHtml(v)}" ${style}><span class="dot"></span>${escapeHtml(v)}</span>`;
+  }).join("");
+}
+
+function filteredLeads(){
+  return LEADS.filter(l =>
+    (activeEtapa.size === 0 || activeEtapa.has(l.etapa)) &&
+    (activeProp.size  === 0 || activeProp.has(l.propietario))
+  );
+}
+
+function renderList(){
+  const hide = document.getElementById("hideDone").checked;
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+
+  const visible = filteredLeads();
+  const cont = visible.filter(l => done[l.wa]).length;
+
+  document.getElementById("header-sub").textContent =
+    `${LEADS.length} leads · ${visible.length} con filtro actual`;
+
+  document.getElementById("prog").textContent =
+    `Contactados: ${cont} / ${visible.length}`;
+
+  document.getElementById("filter-count").innerHTML =
+    `Mostrando <strong>${visible.length}</strong> de ${LEADS.length} leads`;
+
+  if(visible.length === 0){
+    list.innerHTML = `<div class="empty">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <p>Ningún lead coincide con los filtros seleccionados.</p>
+    </div>`;
+    return;
+  }
+
+  visible.forEach(l => {
+    if(hide && done[l.wa]) return;
+    const isDone = !!done[l.wa];
+    const hasPhone = l.wa && l.wa.length > 7;
+
+    const d = document.createElement("div");
+    d.className = "lead" + (isDone ? " done" : "");
+    d.innerHTML =
+      `<div class="num">#${l.n}</div>`+
+      `<div class="info">`+
+        `<div class="name">${escapeHtml(l.nombre)} ${makeBadge(l.etapa, etapaColor[l.etapa])} ${makeBadge(l.propietario, propColor[l.propietario])}</div>`+
+        `<div class="meta">`+
+          (hasPhone ? `+${l.wa}` : `<span style="color:#c00">sin teléfono</span>`)+
+          (l.tel_orig && l.tel_orig.replace(/\D/g,'') !== l.wa ? ` · orig: ${escapeHtml(l.tel_orig)}` : '')+
+          (l.correo ? ` · <a href="mailto:${escapeHtml(l.correo)}">${escapeHtml(l.correo)}</a>` : '')+
+          (l.fecha ? ` · ${escapeHtml(l.fecha)}` : '')+
+        `</div>`+
+        (l.warn ? `<div class="warn-msg">⚠ ${escapeHtml(l.warn)}</div>` : '')+
+      `</div>`+
+      `<div class="actions">`+
+        (hasPhone
+          ? `<a class="btn-wa" target="_blank" href="${waLink(l)}">💬 Abrir WhatsApp</a>`
+          : `<span class="btn-wa disabled">Sin teléfono</span>`)+
+        `<label class="done-chk"><input type="checkbox" data-wa="${escapeHtml(l.wa)}" ${isDone?'checked':''}> contactado</label>`+
+      `</div>`;
+    list.appendChild(d);
+  });
+}
+
+function renderEverything(){
+  renderLoaderBar();
+  if(LEADS.length){
+    renderFilterPills();
+    renderList();
+  }
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+const tplEl = document.getElementById("tpl");
+tplEl.value = safeGet(KEY_TPL, null) || DEFAULT_TPL;
+tplEl.addEventListener("input", () => {
+  safeSet(KEY_TPL, tplEl.value);
+  if(LEADS.length) renderList();
+});
+
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("file-input");
+dropzone.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", e => {
+  if(e.target.files[0]) handleFile(e.target.files[0]);
+});
+dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("drag"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag"));
+dropzone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropzone.classList.remove("drag");
+  if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+// También permitir drop en toda la página cuando ya hay datos cargados
+document.body.addEventListener("dragover", e => { if(LEADS.length){e.preventDefault();} });
+document.body.addEventListener("drop", e => {
+  if(LEADS.length && e.dataTransfer.files[0]){
+    e.preventDefault();
+    handleFile(e.dataTransfer.files[0]);
+  }
+});
+
+document.getElementById("replace-csv").addEventListener("click", () => fileInput.click());
+
+document.getElementById("list").addEventListener("change", e => {
+  if(e.target.matches("input[data-wa]")){
+    done[e.target.dataset.wa] = e.target.checked;
+    safeSet(KEY_DONE, done);
+    renderList();
+  }
+});
+
+document.getElementById("hideDone").addEventListener("change", renderList);
+
+document.getElementById("reset").addEventListener("click", () => {
+  if(confirm("¿Borrar todas las marcas de contactado?")){
+    done = {};
+    // Re-precargar contactados por etapa
+    LEADS.forEach(l => { if(l.etapa === "Contactado") done[l.wa] = true; });
+    safeSet(KEY_DONE, done);
+    renderList();
+  }
+});
+
+// Filter pills (delegación)
+document.getElementById("filter-panel").addEventListener("click", e => {
+  const pill = e.target.closest(".pill");
+  if(!pill) return;
+  const group = pill.dataset.group;
+  const val   = pill.dataset.val;
+  const set   = group === "etapa" ? activeEtapa : activeProp;
+  if(set.has(val)) set.delete(val);
+  else             set.add(val);
+  saveFilters();
+  renderFilterPills();
+  renderList();
+});
+
+/* ============================================================
+   INITIAL LOAD
+   ============================================================ */
+if(storedLeads && storedLeads.length){
+  LEADS = storedLeads;
+  META = storedMeta || {};
+  computeFilterValues();
+  setupDefaultFilters();
+  renderEverything();
+}else{
+  renderEverything(); // muestra solo el dropzone
+}
+</script>
+</body>
+</html>
